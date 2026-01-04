@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Disco</title>
+  <style>
+   
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%; 
+      overflow: hidden; 
+      background-color: black; 
+    }
+
+    body {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+      grid-template-rows: repeat(auto-fill, minmax(40px, 1fr));
+    }
+
+    .cube {
+      background-color: black;
+      transition: background-color 0.4s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <script>
+    const cubeSize = 40; // size of each cube in pixels
+    const cols = Math.ceil(window.innerWidth / cubeSize);
+    const rows = Math.ceil(window.innerHeight / cubeSize);
+
+    let mode = 1;
+    let animationInterval = null;
+    // For Mode 7 animation frame
+    let mode7AnimationId = null;
+
+    const cubes = [];
+
+    function randomColor() {
+      const r = Math.floor(Math.random() * 256);
+      const g = Math.floor(Math.random() * 256);
+      const b = Math.floor(Math.random() * 256);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    function clearAnimation() {
+      if (animationInterval) {
+        clearInterval(animationInterval);
+        animationInterval = null;
+      }
+      // Cancel Mode 7 animation frame if running
+      if (mode7AnimationId !== null) {
+        cancelAnimationFrame(mode7AnimationId);
+        mode7AnimationId = null;
+      }
+    }
+
+    function setAllBlack() {
+      cubes.forEach(c => c.style.backgroundColor = 'black');
+    }
+
+    // MODE 1 — ambient sparkle (default)
+    function startMode1() {
+      clearAnimation();
+      animationInterval = setInterval(() => {
+        const cube = cubes[Math.floor(Math.random() * cubes.length)];
+        cube.style.backgroundColor = randomColor();
+        setTimeout(() => cube.style.backgroundColor = 'black', 600);
+      }, 80);
+    }
+
+    // MODE 2 — horizontal wave (no fading/trail)
+    function startMode2() {
+      clearAnimation();
+      let x = 0;
+      animationInterval = setInterval(() => {
+        // Instead of setAllBlack, only overwrite the cubes in this column
+        for (let r = 0; r < rows; r++) {
+          const index = r * cols + ((x - 1 + cols) % cols);
+          if (cubes[index]) {
+            cubes[index].style.backgroundColor = 'black';
+          }
+        }
+        for (let r = 0; r < rows; r++) {
+          const index = r * cols + (x % cols);
+          if (cubes[index]) {
+            cubes[index].style.backgroundColor = randomColor();
+          }
+        }
+        x++;
+      }, 100);
+    }
+
+    // MODE 3 — radial ripple (circles, no fading/trail)
+    function startMode3() {
+      clearAnimation();
+      let radius = 0;
+      const centerCol = Math.floor(cols / 2);
+      const centerRow = Math.floor(rows / 2);
+      let prevIndices = [];
+
+      animationInterval = setInterval(() => {
+        // Only overwrite previous ring with black
+        prevIndices.forEach(idx => {
+          if (cubes[idx]) cubes[idx].style.backgroundColor = 'black';
+        });
+        const newIndices = [];
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const dx = c - centerCol;
+            const dy = r - centerRow;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (Math.abs(dist - radius) < 0.7) {
+              const index = r * cols + c;
+              if (cubes[index]) {
+                cubes[index].style.backgroundColor = randomColor();
+                newIndices.push(index);
+              }
+            }
+          }
+        }
+        prevIndices = newIndices;
+        radius += 0.6;
+        if (radius > Math.max(cols, rows)) {
+          radius = 0;
+        }
+      }, 80);
+    }
+
+    // MODE 4 — cascading waterfall with trails
+    function startMode4() {
+      clearAnimation();
+
+      // each column has a head position and speed
+      const heads = Array.from({ length: cols }, () => ({
+        row: Math.floor(Math.random() * rows),
+        speed: Math.random() * 0.5 + 0.5,
+        color: randomColor()
+      }));
+
+      animationInterval = setInterval(() => {
+        setAllBlack();
+
+        for (let c = 0; c < cols; c++) {
+          const head = heads[c];
+
+          // draw trail (3 cubes long)
+          for (let t = 0; t < 4; t++) {
+            const r = Math.floor(head.row) - t;
+            if (r >= 0 && r < rows) {
+              const index = r * cols + c;
+              if (cubes[index]) {
+                cubes[index].style.backgroundColor = head.color;
+              }
+            }
+          }
+
+          head.row += head.speed;
+
+          // reset when off screen
+          if (head.row - 4 > rows) {
+            head.row = -Math.random() * 10;
+            head.speed = Math.random() * 0.5 + 0.5;
+            head.color = randomColor();
+          }
+        }
+      }, 60);
+    }
+
+    // MODE 5 — soft sparkle
+    function startMode5() {
+      clearAnimation();
+      animationInterval = setInterval(() => {
+        cubes.forEach(c => {
+          if (Math.random() < 0.02) {
+            c.style.backgroundColor = randomColor();
+            setTimeout(() => c.style.backgroundColor = 'black', 800);
+          }
+        });
+      }, 100);
+    }
+
+    // Sensitivity for Mode 7 is fixed at 0.12
+    const MODE7_SENSITIVITY = 0.12;
+
+    function setMode(n) {
+      mode = n;
+      setAllBlack();
+      if (n === 1) startMode1();
+      if (n === 2) startMode2();
+      if (n === 3) startMode3();
+      if (n === 4) startMode4();
+      if (n === 5) startMode5();
+      if (n === 6) {
+        // ... (Mode 6 code unchanged)
+        clearAnimation();
+        setAllBlack();
+        // Mode 6: Snake game configuration
+        const mode6CubeSize = 30;
+        const mode6Cols = Math.floor(window.innerWidth / mode6CubeSize);
+        const mode6Rows = Math.floor(window.innerHeight / mode6CubeSize);
+        cubes.forEach(c => c.remove());
+        cubes.length = 0;
+        document.body.style.gridTemplateColumns = `repeat(${mode6Cols}, ${mode6CubeSize}px)`;
+        document.body.style.gridTemplateRows = `repeat(${mode6Rows}, ${mode6CubeSize}px)`;
+        for (let r = 0; r < mode6Rows; r++) {
+          for (let c = 0; c < mode6Cols; c++) {
+            const cube = document.createElement('div');
+            cube.className = 'cube';
+            cube.style.width = `${mode6CubeSize}px`;
+            cube.style.height = `${mode6CubeSize}px`;
+            cube.style.backgroundColor = 'black';
+            document.body.appendChild(cube);
+            cubes.push(cube);
+          }
+        }
+        const snake = [];
+        let dir = 'right';
+        let food = { row: Math.floor(mode6Rows/2), col: Math.floor(mode6Cols/2) };
+        function getIndex(row, col) {
+          return row * mode6Cols + col;
+        }
+        function placeFood() {
+          let valid = false;
+          while (!valid) {
+            food.row = Math.floor(Math.random() * mode6Rows);
+            food.col = Math.floor(Math.random() * mode6Cols);
+            valid = !snake.some(seg => seg.row === food.row && seg.col === food.col);
+          }
+        }
+        function drawSnake() {
+          cubes.forEach(c => c.style.backgroundColor = 'black');
+          snake.forEach(seg => {
+            cubes[getIndex(seg.row, seg.col)].style.backgroundColor = seg.color;
+          });
+          cubes[getIndex(food.row, food.col)].style.backgroundColor = 'red';
+        }
+        function updateSnake() {
+          if (snake.length === 0) snake.push({ row: Math.floor(mode6Rows/2), col: Math.floor(mode6Cols/2), color: randomColor() });
+          const head = { ...snake[snake.length - 1] };
+          if (dir === 'up') head.row--;
+          if (dir === 'down') head.row++;
+          if (dir === 'left') head.col--;
+          if (dir === 'right') head.col++;
+          // Collision detection
+          if (head.row < 0 || head.row >= mode6Rows || head.col < 0 || head.col >= mode6Cols ||
+              snake.some(seg => seg.row === head.row && seg.col === head.col)) {
+            alert('Game over!');
+            snake.length = 0;
+            return;
+          }
+          // Assign a random color to the head segment
+          const headColor = randomColor();
+          snake.push({ row: head.row, col: head.col, color: headColor });
+          // Check if snake eats food
+          if (head.row === food.row && head.col === food.col) {
+            placeFood();
+          } else {
+            snake.shift();
+          }
+          drawSnake();
+        }
+        window.addEventListener('keydown', e => {
+          if (e.key === 'ArrowUp' && dir !== 'down') dir = 'up';
+          if (e.key === 'ArrowDown' && dir !== 'up') dir = 'down';
+          if (e.key === 'ArrowLeft' && dir !== 'right') dir = 'left';
+          if (e.key === 'ArrowRight' && dir !== 'left') dir = 'right';
+        });
+        animationInterval = setInterval(updateSnake, 120);
+      } else if (n === 7) {
+        // MODE 7: Full music-reactive visualization using mic input (bass/mid/high), fixed sensitivity 0.12, NO fading/trails
+        clearAnimation();
+        setAllBlack();
+        // Rebuild grid for Mode 7
+        const mode7CubeSize = 40;
+        const mode7Cols = Math.floor(window.innerWidth / mode7CubeSize);
+        const mode7Rows = Math.floor(window.innerHeight / mode7CubeSize);
+        cubes.forEach(c => c.remove());
+        cubes.length = 0;
+        document.body.style.gridTemplateColumns = `repeat(${mode7Cols}, ${mode7CubeSize}px)`;
+        document.body.style.gridTemplateRows = `repeat(${mode7Rows}, ${mode7CubeSize}px)`;
+        for (let r = 0; r < mode7Rows; r++) {
+          for (let c = 0; c < mode7Cols; c++) {
+            const cube = document.createElement('div');
+            cube.className = 'cube';
+            cube.style.width = `${mode7CubeSize}px`;
+            cube.style.height = `${mode7CubeSize}px`;
+            cube.style.backgroundColor = 'black';
+            document.body.appendChild(cube);
+            cubes.push(cube);
+          }
+        }
+        // Band base colors (with random RGB variation per frame)
+        function variedColor(base, variance) {
+          // base: [r,g,b], variance: int
+          return `rgb(${
+            Math.min(255, Math.max(0, base[0] + Math.floor((Math.random()-0.5)*variance)))
+          },${
+            Math.min(255, Math.max(0, base[1] + Math.floor((Math.random()-0.5)*variance)))
+          },${
+            Math.min(255, Math.max(0, base[2] + Math.floor((Math.random()-0.5)*variance)))
+          })`;
+        }
+        const BASS_BASE = [15, 185, 255];   // cyan-blue
+        const MID_BASE  = [255, 200, 40];   // orange-yellow
+        const HIGH_BASE = [255, 70, 180];   // magenta-pink
+        // Helper to get grid index
+        function idx(row, col) {
+          return row * mode7Cols + col;
+        }
+        // Helper for random int in range [a, b)
+        function randInt(a, b) {
+          return Math.floor(Math.random() * (b - a)) + a;
+        }
+        // Noise floor for RMS
+        const NOISE_FLOOR = 0.03;
+        // State for animation
+        let bassPulses = [];
+        let bassPulseCooldown = 0;
+        let midWavePhase = 0;
+        let highClusters = [];
+        let highClusterCooldown = 0;
+        // Store previous frame's indices for overwrite
+        let prevBassIndices = [];
+        let prevMidIndices = [];
+        let prevHighIndices = [];
+        // Main visualization function
+        function startMusicReactiveVis(getBandsAndRMS) {
+          function animate() {
+            // If we switched modes, stop animating
+            if (mode !== 7) return;
+            const {bass, mid, high, rms} = getBandsAndRMS();
+            // Only react if above noise floor
+            // Only overwrite cubes that were lit last frame for each band
+            prevBassIndices.forEach(i => { if (cubes[i]) cubes[i].style.backgroundColor = 'black'; });
+            prevMidIndices.forEach(i => { if (cubes[i]) cubes[i].style.backgroundColor = 'black'; });
+            prevHighIndices.forEach(i => { if (cubes[i]) cubes[i].style.backgroundColor = 'black'; });
+            prevBassIndices = [];
+            prevMidIndices = [];
+            prevHighIndices = [];
+            if (rms > NOISE_FLOOR) {
+              // --- BASS: vertical pulses at bottom ---
+              if (bass > 28 && bassPulseCooldown <= 0) {
+                // Pulse: 1-3 columns, pulse height depending on bass
+                const nPulse = randInt(1, Math.max(2, Math.floor(bass/64)+1));
+                bassPulses = [];
+                for (let i = 0; i < nPulse; i++) {
+                  bassPulses.push({
+                    col: randInt(0, mode7Cols),
+                    height: Math.max(1, Math.floor(bass * MODE7_SENSITIVITY * mode7Rows / 255) + randInt(0,2)),
+                    timer: 2
+                  });
+                }
+                bassPulseCooldown = 4;
+              }
+              bassPulses.forEach(pulse => {
+                for (let r = mode7Rows-1; r >= mode7Rows-pulse.height; r--) {
+                  if (r >= 0 && r < mode7Rows) {
+                    const i = idx(r, pulse.col);
+                    if (cubes[i]) cubes[i].style.backgroundColor = variedColor(BASS_BASE, 30);
+                    prevBassIndices.push(i);
+                  }
+                }
+                pulse.timer--;
+              });
+              bassPulses = bassPulses.filter(p => p.timer > 0);
+              if (bassPulseCooldown > 0) bassPulseCooldown--;
+              // --- MID: flowing (hopefully) diagonal waves in the middle ---
+              const midAmp = Math.max(1, Math.floor(mid * MODE7_SENSITIVITY * (mode7Rows/2) / 255));
+              midWavePhase += 0.18 + (mid/255)*0.17;
+              const midBandStart = Math.floor(mode7Rows/2 - 2);
+              const midBandEnd = Math.floor(mode7Rows/2 + 2);
+              for (let c = 0; c < mode7Cols; c++) {
+                let offset = Math.round(Math.sin((c/2) + midWavePhase) * midAmp);
+                let r = Math.floor(mode7Rows/2) + offset;
+                if (r >= midBandStart && r <= midBandEnd) {
+                  const i = idx(r, c);
+                  if (cubes[i]) cubes[i].style.backgroundColor = variedColor(MID_BASE, 25);
+                  prevMidIndices.push(i);
+                }
+              }
+              // --- HIGH: small clusters should be near top ---
+              if (high > 28 && (highClusterCooldown <= 0 || highClusters.length === 0)) {
+                highClusters = [];
+                const nClust = randInt(1, Math.max(2, Math.floor(high/64)+2));
+                for (let i = 0; i < nClust; i++) {
+                  const row = randInt(0, Math.max(2, Math.floor(mode7Rows/6)));
+                  const col = randInt(0, mode7Cols);
+                  highClusters.push({
+                    row, col,
+                    timer: 2 + randInt(0,2)
+                  });
+                }
+                highClusterCooldown = 3;
+              }
+              highClusters.forEach(cl => {
+                for (let dr = -1; dr <= 1; dr++) {
+                  for (let dc = -1; dc <= 1; dc++) {
+                    if ((Math.abs(dr) + Math.abs(dc) <= 1 || Math.random() < 0.5)) {
+                      const rr = cl.row + dr;
+                      const cc = cl.col + dc;
+                      if (rr >= 0 && rr < mode7Rows && cc >= 0 && cc < mode7Cols) {
+                        const i = idx(rr, cc);
+                        if (cubes[i]) cubes[i].style.backgroundColor = variedColor(HIGH_BASE, 35);
+                        prevHighIndices.push(i);
+                      }
+                    }
+                  }
+                }
+                cl.timer--;
+              });
+              highClusters = highClusters.filter(cl => cl.timer > 0);
+              if (highClusterCooldown > 0) highClusterCooldown--;
+            } else {
+              // If below noise floor, just clear (done above)
+              bassPulses = [];
+              highClusters = [];
+            }
+            mode7AnimationId = requestAnimationFrame(animate);
+          }
+          mode7AnimationId = requestAnimationFrame(animate);
+        }
+        // Mic input: get RMS and frequency bands
+        navigator.mediaDevices.getUserMedia({ audio: true })
+          .then(stream => {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            audioCtx.resume();
+            const source = audioCtx.createMediaStreamSource(stream);
+            const analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 64;
+            source.connect(analyser);
+            const bufferLength = analyser.frequencyBinCount;
+            const freqData = new Uint8Array(bufferLength);
+            const timeData = new Uint8Array(analyser.fftSize);
+            startMusicReactiveVis(() => {
+              analyser.getByteFrequencyData(freqData);
+              analyser.getByteTimeDomainData(timeData);
+              // BASS: bins 0-5
+              let bassSum = 0, bassN = 0;
+              for (let i = 0; i <= 5; i++) { bassSum += freqData[i]; bassN++; }
+              // MID: bins 6-19
+              let midSum = 0, midN = 0;
+              for (let i = 6; i <= 19; i++) { midSum += freqData[i]; midN++; }
+              // HIGH: bins 20+
+              let highSum = 0, highN = 0;
+              for (let i = 20; i < bufferLength; i++) { highSum += freqData[i]; highN++; }
+              // RMS from time domain
+              let sum = 0;
+              for (let i = 0; i < timeData.length; i++) {
+                let v = (timeData[i] - 128) / 128;
+                sum += v * v;
+              }
+              const rms = Math.sqrt(sum / timeData.length);
+              return {
+                bass: bassN ? bassSum/bassN : 0,
+                mid: midN ? midSum/midN : 0,
+                high: highN ? highSum/highN : 0,
+                rms
+              };
+            });
+          })
+          .catch(err => {
+            console.warn('Microphone access denied');
+            alert('Microphone access is required for Mode 7.');
+          });
+      } else {
+        // Restore grid for other modes
+        document.body.style.gridTemplateColumns = `repeat(auto-fill, minmax(40px, 1fr))`;
+        document.body.style.gridTemplateRows = `repeat(auto-fill, minmax(40px, 1fr))`;
+      }
+    }
+
+    for (let i = 0; i < cols * rows; i++) {
+      const cube = document.createElement('div');
+      cube.className = 'cube';
+      cube.addEventListener('mouseenter', () => {
+        if (mode === 1 || mode === 5) {
+          cube.style.backgroundColor = randomColor();
+          setTimeout(() => cube.style.backgroundColor = 'black', 500);
+        }
+      });
+      cubes.push(cube);
+      document.body.appendChild(cube);
+    }
+
+    // Keyboard controls (1–7) and fullscreen toggle (F)
+    window.addEventListener('keydown', (e) => {
+      if (e.key >= '1' && e.key <= '7') {
+        setMode(Number(e.key));
+      }
+      if (e.key === 'f' || e.key === 'F') {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen();
+        } else {
+          document.exitFullscreen();
+        }
+      }
+    });
+
+    // Start default mode
+    startMode1();
+  </script>
+</body>
+</html>
